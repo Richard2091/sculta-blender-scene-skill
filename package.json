@@ -1,0 +1,11 @@
+{
+  "name": "sculta-blender-scene-skill",
+  "version": "0.1.0",
+  "private": true,
+  "description": "以米为单位的室内场景建模、精修与网页漫游技能",
+  "scripts": { "test": "node --check web/viewer.mjs && python -m unittest discover -s tests" },
+  "dependencies": {
+    "sculta-3d": "0.4.7",
+    "three": "0.180.0"
+  }
+}

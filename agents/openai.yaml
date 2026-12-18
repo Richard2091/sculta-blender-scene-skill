@@ -1,0 +1,4 @@
+interface:
+  display_name: "写实室内场景生产"
+  short_description: "从参考影像规划室内建模、增量精修、多视角验收与网页漫游"
+  default_prompt: "请使用 $sculta-blender-scene-skill 根据我的参考素材还原室内，标注估算尺寸，检查生成结果并按要求交付。"
