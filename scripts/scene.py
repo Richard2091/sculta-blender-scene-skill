@@ -18,12 +18,44 @@ def numbers(seq, n, positive=False):
                 (x >= .0001 if positive else True) for x in seq))
 
 
+DIMENSIONS = {"box": 3, "cyl": 2, "sphere": 1}
+
+
+def part_extent(part):
+    size = part["size"]
+    if len(size) == 1:
+        return [2*size[0]]*3
+    if len(size) == 2:
+        return [2*size[0], 2*size[0], size[1]]
+    return size
+
+
+def frame(data):
+    """没有指定镜头时，按整体包围球安排三分之四视图。"""
+    if "camera" in data:
+        return data
+    low, high = [math.inf]*3, [-math.inf]*3
+    for part in data["parts"]:
+        for i, (c, length) in enumerate(zip(part["at"], part_extent(part))):
+            low[i] = min(low[i], c-length/2)
+            high[i] = max(high[i], c+length/2)
+    target = [(a+b)/2 for a,b in zip(low,high)]
+    diagonal = math.dist(low,high)
+    camera = [c + diagonal*d for c,d in zip(target,(1.2,-1.45,.92))]
+    return dict(data, camera=camera, target=target, view=data.get("view","orbit"))
+
+
 def compile_scene(data):
     parts = data["parts"]
     if not parts:
         raise ValueError("场景为空")
-    if not all(numbers(data[k], 3) for k in ("camera", "target")) or data["camera"] == data["target"]:
-        raise ValueError("请检查机位和目标")
+    if data.get("view","auto") not in ("auto","orbit","walk"):
+        raise ValueError("未知查看模式")
+    if "camera" in data or "target" in data or data.get("view") == "walk":
+        if not all(numbers(data.get(k), 3) for k in ("camera", "target")) or data["camera"] == data["target"]:
+            raise ValueError("请同时提供有效的机位和目标")
+    if "sun" in data and (not numbers([data["sun"]],1) or data["sun"] < 0):
+        raise ValueError("太阳光强度错误")
     if "lights" in data:
         for pos, target, size, power, color in data["lights"]:
             if not (numbers(pos,3) and numbers(target,3) and pos != target and
@@ -36,7 +68,7 @@ def compile_scene(data):
             raise ValueError(f"标识重复或格式错误 {name}")
         seen.add(name)
         kind = p.get("shape", "box")
-        if kind not in ("box", "cyl") or not numbers(p["size"], 3 if kind == "box" else 2, True):
+        if kind not in DIMENSIONS or not numbers(p["size"], DIMENSIONS[kind], True):
             raise ValueError(f"构件尺寸错误 {name}")
         if not numbers(p["at"], 3):
             raise ValueError(f"构件坐标错误 {name}")
@@ -72,8 +104,7 @@ def verify(path, data):
         pos = mesh["primitives"][0]["attributes"]["POSITION"]
         bounds = doc["accessors"][pos]
         x, y, z = p["at"]
-        s = p["size"]
-        w, d, h = s if len(s) == 3 else [2*s[0], 2*s[0], s[1]]
+        w, d, h = part_extent(p)
         for k, center, extent in zip(range(3), (x,z,-y), (w,h,d)):
             low, high = (bounds[key][k] + node.get("translation", [0]*3)[k] for key in ("min","max"))
             if abs(high-low-extent) > .0001 or abs((high+low)/2-center) > .0001:
@@ -82,6 +113,7 @@ def verify(path, data):
 
 def model(data, out):
     source = compile_scene(data)
+    data = frame(data)
     out.mkdir(parents=True, exist_ok=True)
     (out/"scene.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf8")
     (out/"scene.pipe").write_text(source, encoding="utf8")
@@ -91,6 +123,7 @@ def model(data, out):
                        stdout=log, check=True)
     verify(out/"source.glb", data)
     print(f"已核对 {len(data['parts'])} 个构件", flush=True)
+    return data
 
 
 def website(out, data):
@@ -100,12 +133,12 @@ def website(out, data):
     for name in ("index.html", "viewer.mjs"):
         shutil.copy(ROOT/"web"/name, web/name)
     for name in ("build/three.module.js", "build/three.core.js", "LICENSE",
-                 "examples/jsm/loaders/GLTFLoader.js", "examples/jsm/utils/BufferGeometryUtils.js"):
+                 "examples/jsm/controls/OrbitControls.js", "examples/jsm/loaders/GLTFLoader.js", "examples/jsm/utils/BufferGeometryUtils.js"):
         dest = web/name
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(three/name, dest)
-    shutil.copy(out/"room.glb", web/"room.glb")
-    (web/"view.json").write_text(json.dumps({k:data[k] for k in ("camera","target")}), encoding="utf8")
+    shutil.copy(out/"model.glb", web/"model.glb")
+    (web/"view.json").write_text(json.dumps(dict(camera=data["camera"], target=data["target"], view=data.get("view","auto"))), encoding="utf8")
 
 
 def main():
@@ -124,7 +157,7 @@ def main():
     if not 1 <= args.samples <= 4096 or not 320 <= args.width <= 8192:
         parser.error("请检查采样数和图像宽度")
     data = json.loads(args.input.read_text(encoding="utf-8-sig"))
-    model(data, out)
+    data = model(data, out)
     if args.model_only:
         return
     script = ROOT/"scripts/refine.py"
@@ -132,7 +165,7 @@ def main():
             "--python-exit-code", "1", "--python", script] if args.blender else [sys.executable, script])
     subprocess.run(cmd + ["--", out, str(args.width), str(args.samples),
                          str(args.base.resolve()) if args.base else ""], check=True)
-    names = {n.get("name") for n in read_glb(out/"room.glb")["nodes"]}
+    names = {n.get("name") for n in read_glb(out/"model.glb")["nodes"]}
     if not names.issuperset(p["id"] for p in data["parts"]):
         raise ValueError("精修输出缺少源构件，请检查隐藏或重命名的物体")
     website(out, data)

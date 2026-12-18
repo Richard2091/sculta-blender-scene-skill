@@ -93,7 +93,10 @@ for p in source["parts"]:
     bm.from_mesh(mesh)
     bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=.00001)
     bmesh.ops.dissolve_limit(bm, angle_limit=.001, verts=list(bm.verts), edges=list(bm.edges))
-    if p.get("shape") == "cyl":
+    if p.get("shape") == "sphere":
+        for face in bm.faces:
+            face.smooth = True
+    elif p.get("shape") == "cyl":
         for face in bm.faces:
             face.smooth = abs(face.normal.z) < .9
     bm.to_mesh(mesh)
@@ -127,8 +130,9 @@ if not base:
     bg.inputs[0].default_value = (.84,.9,1,1)
     bg.inputs[1].default_value = .78
     eye, focus = source["camera"], source["target"]
-    fill = [(eye[0]+focus[0])/2, (eye[1]+focus[1])/2, max(eye[2],focus[2])+.65]
-    default = [[fill, focus, 1.8, 120, [1,.95,.88]]]
+    scale = (Vector(eye)-Vector(focus)).length / 3
+    fill = [(eye[0]+focus[0])/2, (eye[1]+focus[1])/2, max(eye[2],focus[2])+.65*scale]
+    default = [[fill, focus, 1.8*scale, 120*scale**2, [1,.95,.88]]]
     for i, (pos, target, size, power, color) in enumerate(source.get("lights",default)):
         data = bpy.data.lights.new("区域光","AREA")
         data.energy, data.size, data.color = power, size, color
@@ -138,10 +142,13 @@ if not base:
     sun.angle = .055
     sun.color = (1,.84,.66)
     aim(link("斜阳",sun),(-5,-3,3),(0,1,.3))
-    scene.camera = link("室内视角", bpy.data.cameras.new("广角"))
+    scene.camera = link("模型视角", bpy.data.cameras.new("广角"))
     scene.camera.data.lens = 30
 
 aim(scene.camera,source["camera"],source["target"])
+distance = (Vector(source["camera"])-Vector(source["target"])).length
+scene.camera.data.clip_start = min(.01, distance*.001)
+scene.camera.data.clip_end = max(1000, distance*10)
 scene.render.engine = "CYCLES"
 scene.cycles.samples = int(samples)
 scene.cycles.use_denoising = True
@@ -152,7 +159,7 @@ scene.view_settings.view_transform = "AgX"
 scene.view_settings.look = "AgX - Medium High Contrast"
 scene.render.image_settings.file_format = "PNG"
 scene.render.filepath = "//preview.png"
-bpy.ops.wm.save_as_mainfile(filepath=str(out/"room.blend"))
-bpy.ops.export_scene.gltf(filepath=str(out/"room.glb"), export_format="GLB",
+bpy.ops.wm.save_as_mainfile(filepath=str(out/"model.blend"))
+bpy.ops.export_scene.gltf(filepath=str(out/"model.glb"), export_format="GLB",
                           export_apply=True, export_cameras=False, export_lights=False, export_extras=False)
 bpy.ops.render.render(write_still=True)

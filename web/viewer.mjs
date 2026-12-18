@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { OrbitControls } from './examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from './examples/jsm/loaders/GLTFLoader.js';
 
 const status = document.querySelector('#status');
@@ -23,7 +24,7 @@ async function run(){
   resize();
   window.addEventListener('resize',resize);
   const [view,model] = await Promise.all([
-    fetch('./view.json').then(r=>r.json()),new GLTFLoader().loadAsync('./room.glb')
+    fetch('./view.json').then(r=>r.json()),new GLTFLoader().loadAsync('./model.glb')
   ]);
   const reset = ()=>{
     camera.position.copy(xyz(view.camera));
@@ -58,11 +59,29 @@ async function run(){
   sun.position.copy(center).add(new T.Vector3(-5,2.7,4).normalize().multiplyScalar(radius));
   sun.castShadow=true;
   const r=radius*.55;
-  Object.assign(sun.shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:.1,far:radius*2});
+  Object.assign(sun.shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:radius*.001,far:radius*2});
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.mapSize.set(2048,2048);
-  sun.shadow.normalBias=.008;
+  sun.shadow.normalBias=radius*.0006;
   scene.add(sun,sun.target);
+  const distance=camera.position.distanceTo(xyz(view.target));
+  camera.near=Math.min(.025,radius*.0002,distance*.001);
+  camera.far=Math.max(radius,distance)*30;
+  camera.updateProjectionMatrix();
+  const orbit=view.view==='orbit'||(view.view!=='walk'&&!bounds.containsPoint(camera.position));
+  if(orbit){
+    document.querySelector('#pad').style.display='none';
+    const control=new OrbitControls(camera,canvas);
+    control.target.copy(xyz(view.target));
+    control.minDistance=Math.min(radius*.01,distance*.5);
+    control.maxDistance=camera.far*.5;
+    control.update();
+    control.saveState();
+    document.querySelector('#reset').onclick=()=>control.reset();
+    renderer.setAnimationLoop(()=>renderer.render(scene,camera));
+    status.textContent='拖动旋转 · 滚轮或双指缩放 · 右键平移';
+    return;
+  }
   const keys=new Set();
   window.onkeydown=e=>keys.add(e.code);
   window.onkeyup=e=>keys.delete(e.code);

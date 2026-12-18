@@ -18,6 +18,27 @@ class Contract(unittest.TestCase):
                          parts=[dict(id="a1", at=[0,0,.5], size=[1,.3,1], material="oak"),
                                 dict(id="a2", at=[1,0,.3], size=[.2,.6], shape="cyl", material="oak")])
 
+    def test_auto_frame_sphere(self):
+        del self.data["camera"], self.data["target"]
+        self.data["parts"] = [dict(id="ball", at=[5,1,-2], size=[.012], shape="sphere", material="oak")]
+        framed = model(self.data,self.work)
+        self.assertEqual(framed["view"], "orbit")
+        self.assertEqual(framed["target"], [5,1,-2])
+        self.assertGreater(framed["camera"][0],5.012)
+
+    def test_view_contract(self):
+        self.data["view"]="walk"
+        compile_scene(self.data)
+        del self.data["target"]
+        with self.assertRaises(ValueError):
+            compile_scene(self.data)
+        del self.data["camera"]
+        with self.assertRaises(ValueError):
+            compile_scene(self.data)
+        self.data["view"]="unknown"
+        with self.assertRaises(ValueError):
+            compile_scene(self.data)
+
     def test_duplicate(self):
         self.data["parts"][1]["id"]="a1"
         with self.assertRaises(ValueError):
@@ -47,12 +68,16 @@ class Contract(unittest.TestCase):
             dest=self.work/name
             subprocess.run([sys.executable,ROOT/"scripts/scene.py",path,"--out",dest,
                             "--width","320","--samples","1",*args],check=True,stdout=subprocess.DEVNULL)
-            for file in ("room.blend","preview.png","site/room.glb","site/index.html",
-                         "site/build/three.core.js","site/examples/jsm/utils/BufferGeometryUtils.js"):
+            for file in ("model.blend","preview.png","site/model.glb","site/index.html",
+                         "site/build/three.core.js","site/examples/jsm/controls/OrbitControls.js","site/examples/jsm/utils/BufferGeometryUtils.js"):
                 self.assertGreater((dest/file).stat().st_size,0)
             return json.loads((dest/"sync.json").read_text(encoding="utf8"))
         self.assertEqual(run("a")["新增"],["a1","a2"])
         self.data["parts"][0]["size"][0]=.8
-        report=run("b","--base",self.work/"a/room.blend")
+        self.data["parts"].append(dict(id="ball",at=[0,0,2],shape="sphere",size=[.15],material="oak"))
+        del self.data["camera"], self.data["target"]
+        report=run("b","--base",self.work/"a/model.blend")
+        self.assertEqual(report["新增"],["ball"])
+        self.assertEqual(json.loads((self.work/"b/site/view.json").read_text())["view"],"orbit")
         self.assertEqual(report["沿用"],["a2"])
         self.assertEqual(report["更新"],["a1"])

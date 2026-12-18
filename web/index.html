@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>室内漫游</title>
+<title>三维模型查看</title>
 <style>
 *{box-sizing:border-box}body{margin:0;overflow:hidden;background:#eae5da;font:15px system-ui;color:white}
 canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
@@ -15,8 +15,8 @@ button:active,button:hover{background:#935330}
 #pad button{padding:0;height:44px}#pad button:first-child{grid-column:2}#pad button:nth-child(2){grid-column:1}
 @media(max-width:520px){nav{flex-direction:column}header{align-items:start;flex-direction:column}}
 </style>
-<header><strong>室内漫游</strong><span id="status" role="status">场景加载中…</span></header>
-<nav><button id="reset">回到起点</button><button id="full">全屏</button></nav>
+<header><strong>三维模型查看</strong><span id="status" role="status">场景加载中…</span></header>
+<nav><button id="reset">恢复视角</button><button id="full">全屏</button></nav>
 <div id="pad"><button data-key="ArrowUp">前</button><button data-key="ArrowLeft">左</button><button data-key="ArrowDown">后</button><button data-key="ArrowRight">右</button></div>
 <script type="importmap">{"imports":{"three":"./build/three.module.js"}}</script>
 <script type="module" src="./viewer.mjs"></script>

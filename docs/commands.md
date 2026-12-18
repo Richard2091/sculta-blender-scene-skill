@@ -2,6 +2,10 @@
 
 在技能目录执行命令，先按[安装说明](../README.md)准备依赖。下文的 `../workspace` 是独立用户项目路径占位符，请替换成实际路径。所有产物保存在技能目录之外。
 
+## 选择输入
+
+文字或尺寸驱动的任务可直接编写[建模清单](manifest.md)。独立物体可省略机位和注视点，自动取景。图像复建可先提取参考。复杂自由曲面建议使用专用建模脚本。
+
 ## 参考帧
 
 可选步骤，需要环境中有 FFmpeg。每两秒取一张，最多六十张。输出到新目录，保持素材私有。
@@ -30,16 +34,16 @@ python scripts/scene.py ../workspace/scene.json --out ../workspace/v1 --width 96
 
 | 输出 | 用途 |
 | --- | --- |
-| `room.blend` | 可编辑的精修工程 |
+| `model.blend` | 可编辑的精修工程 |
 | `preview.png` | 离线路径追踪预览，宽高比为十六比九 |
-| `room.glb` | 应用修改器后的网格和兼容材质 |
+| `model.glb` | 应用修改器后的网格和兼容材质 |
 | `sync.json` | 新增、更新、沿用、锁定、保留旧件报告 |
 | `site/` | 自带网页依赖的静态站点，保留其中的依赖许可文件 |
 
 ## 增量更新
 
 ```sh
-python scripts/scene.py ../workspace/scene.json --base ../workspace/v1/room.blend --out ../workspace/v2
+python scripts/scene.py ../workspace/scene.json --base ../workspace/v1/model.blend --out ../workspace/v2
 ```
 
 仅使用本工具建立、来源可信的工程。不要更改构件名、复制标识或删除活动相机。新旧清单按稳定标识匹配，构件参数与调色板对应值共同计算摘要。
@@ -56,7 +60,7 @@ python scripts/scene.py ../workspace/scene.json --base ../workspace/v1/room.blen
 python -m http.server 8000 --bind 127.0.0.1 --directory ../workspace/v1/site
 ```
 
-访问 [本地预览](http://127.0.0.1:8000/)。拖动环顾，方向键或屏幕按钮移动。浏览器需支持现代网页图形加速。当前采用包围盒近似碰撞，适合平层空间，不能正确处理楼梯、斜坡或复杂开口。公开部署前只审查并复制所需站点目录，切勿直接发布整个工作区。
+访问 [本地预览](http://127.0.0.1:8000/)。环绕模式下拖动旋转，滚轮或双指缩放，右键平移。漫游模式下拖动环顾，方向键或屏幕按钮移动。浏览器需支持现代网页图形加速。漫游采用包围盒近似碰撞，适合平层空间，不能正确处理楼梯、斜坡或复杂开口。公开部署前只审查并复制所需站点目录，切勿直接发布整个工作区。
 
 ## 故障排查
 
